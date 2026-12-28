@@ -65,3 +65,48 @@ test("HTTP route calls provider and returns Nuvio addon streams", async () => {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
 });
+
+test("manifest and health endpoints are served", async () => {
+  const { createServer } = require("../server.js");
+  const server = createServer({ getStreams: async () => [] });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const manifestResponse = await fetch(`${base}/manifest.json`);
+    const healthResponse = await fetch(`${base}/health`);
+    assert.equal(manifestResponse.status, 200);
+    assert.equal((await manifestResponse.json()).id, "community.netmirror.nuvio");
+    assert.deepEqual(await healthResponse.json(), { status: "ok" });
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test("unsupported IMDb IDs return a valid empty addon response", async () => {
+  const { createServer } = require("../server.js");
+  const server = createServer({ getStreams: async () => { throw new Error("must not be called"); } });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/stream/movie/tt0133093.json`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { streams: [] });
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test("provider timeout returns a valid empty addon response", async () => {
+  const { createServer } = require("../server.js");
+  const server = createServer({
+    getStreams: () => new Promise(() => {}),
+    providerTimeoutMs: 15
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/stream/movie/550.json`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { streams: [] });
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
