@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: netmirror-nuvio-addon
+    runtime: node
+    rootDir: addon
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    branch: native-addon-conversion
