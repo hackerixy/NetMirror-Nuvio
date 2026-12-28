@@ -34,7 +34,7 @@ A Dockerfile is also provided for other container hosts.
 
 - `GET /manifest.json`
 - `GET /stream/movie/{tmdbId}.json`
-- `GET /stream/tv/{tmdbId}:{season}:{episode}.json`
+- `GET /stream/tv/{tmdbId}:{season}:{episode}.json` (also accepts slash-separated IDs)
 - `GET /health`
 
 The server returns the native `{ "streams": [...] }` payload, maps request headers
@@ -42,13 +42,18 @@ and subtitles, and limits provider requests to 18 seconds.
 
 ## Playback limitations
 
-The adapter currently accepts numeric TMDB IDs (optionally prefixed with
-`tmdb:`). IMDb IDs are not resolved to TMDB IDs yet. The existing
-`providers/netmirror.js` endpoint (`net27.cc/api/embed-tmdb/`) has not been
-validated against the current upstream service. The native addon protocol and
+The adapter accepts numeric TMDB IDs and Nuvio episode IDs in colon- or
+slash-separated forms (for example `tmdb:1399:2:3` and `tmdb/1399/2/3`).
+IMDb IDs are not resolved to TMDB IDs yet.
+
+The provider now sends the current documented-by-community endpoint query
+keys for TV (`type=tv&se={season}&ep={episode}`), uses the API host as the
+API Referer, and supplies the media Referer/User-Agent on returned streams.
+The API base and media Referer can be configured with
+`NETMIRROR_API_BASE` and `NETMIRROR_STREAM_REFERER` respectively. The native addon protocol and
 server tests passing do not prove that the remote endpoint returns playable links.
 
-No CAPTCHA, account, paywall, session, or other access-control bypass is included.
+No CAPTCHA, account, paywall, session, or other access-control bypass is included. The upstream endpoint can still reject requests or change without notice.
 A documented, authorized upstream stream API is required for real playback
 verification. Until then, a live service may correctly return an empty stream list.
 
