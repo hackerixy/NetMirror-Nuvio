@@ -20,7 +20,7 @@ function qualityLabel(value) {
 function normalizeCaption(caption) {
   if (!caption || typeof caption !== "object") return null;
   const url = caption.url || caption.file;
-  if (typeof url !== "string" || !/^https?:\\/\\//i.test(url)) return null;
+  if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return null;
   return {
     url: url,
     language: caption.lang || caption.language || caption.name || "Unknown",
@@ -55,7 +55,7 @@ async function getStreams(tmdbId, mediaType, season, episode) {
     const output = [];
     const streams = Array.isArray(data.streams) ? data.streams : [];
     for (const stream of streams) {
-      if (!stream || typeof stream.url !== "string" || !/^https?:\\/\\//i.test(stream.url)) continue;
+      if (!stream || typeof stream.url !== "string" || !/^https?:\/\//i.test(stream.url)) continue;
       output.push({
         name: "NetMirror",
         title: "NetMirror " + qualityLabel(stream.resolution),
@@ -66,7 +66,7 @@ async function getStreams(tmdbId, mediaType, season, episode) {
       });
     }
 
-    if (output.length === 0 && typeof data.mp4 === "string" && /^https?:\\/\\//i.test(data.mp4)) {
+    if (output.length === 0 && typeof data.mp4 === "string" && /^https?:\/\//i.test(data.mp4)) {
       output.push({
         name: "NetMirror",
         title: "NetMirror " + qualityLabel(data.resolution),
