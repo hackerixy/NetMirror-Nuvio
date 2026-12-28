@@ -115,14 +115,19 @@ function createServer(options = {}) {
     }
 
     try {
-      const result = await Promise.race([
-        getStreams(parsed.tmdbId, type, parsed.season, parsed.episode),
-        new Promise((_, reject) => setTimeout(
-          () => reject(new Error("NetMirror provider timed out")),
-          providerTimeoutMs
-        ))
-      ]);
-      return sendJson(res, 200, toAddonResponse(result));
+      let timeoutHandle;
+      try {
+        const timeout = new Promise((_, reject) => {
+          timeoutHandle = setTimeout(() => reject(new Error("NetMirror provider timed out")), providerTimeoutMs);
+        });
+        const result = await Promise.race([
+          getStreams(parsed.tmdbId, type, parsed.season, parsed.episode),
+          timeout
+        ]);
+        return sendJson(res, 200, toAddonResponse(result));
+      } finally {
+        clearTimeout(timeoutHandle);
+      }
     } catch (error) {
       console.error("[NetMirror addon] stream request failed:", error && error.message ? error.message : error);
       return sendJson(res, 200, { streams: [] });
