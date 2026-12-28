@@ -5,7 +5,7 @@ const netmirrorProvider = require("./providers/netmirror.js");
 
 const manifest = {
   id: "community.netmirror.nuvio",
-  version: "0.1.1",
+  version: "0.1.2",
   name: "NetMirror (Nuvio Addon)",
   description: "Community NetMirror stream addon for Nuvio",
   resources: [{ name: "stream", types: ["movie", "tv"] }],
@@ -21,16 +21,30 @@ const manifest = {
 
 const PROVIDER_TIMEOUT_MS = 18_000;
 
+/**
+ * Nuvio passes the selected episode's videoId as the single {id} route
+ * segment. Depending on the metadata source it can be:
+ *   1399:2:3, tmdb:1399:2:3, 1399/2/3, or tmdb/1399/2/3.
+ * Do not expect season/episode as separate URL parameters.
+ */
 function parseContentId(type, rawId) {
-  const value = String(rawId || "").trim();
+  let value = String(rawId || "").trim();
   if (!value) throw new Error("Missing content ID");
 
-  const parts = value.split(":");
+  // Decode here as well as at the route boundary so direct callers behave
+  // consistently. A malformed escape is rejected instead of silently guessed.
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    throw new Error("Malformed encoded content ID");
+  }
+
+  const parts = value.includes("/") ? value.split("/") : value.split(":");
   if (parts[0].toLowerCase() === "tmdb") parts.shift();
 
   const id = parts[0];
   if (!/^\d+$/.test(id || "")) {
-    throw new Error("NetMirror adapter currently requires a numeric TMDB ID");
+    throw new Error("NetMirror adapter requires a numeric TMDB ID");
   }
 
   if (type === "movie") {
@@ -43,7 +57,7 @@ function parseContentId(type, rawId) {
   const episode = Number(parts[2]);
   if (parts.length !== 3 || !Number.isInteger(season) || season < 1 ||
       !Number.isInteger(episode) || episode < 1) {
-    throw new Error("TV IDs must be TMDB ID, season and episode: tmdb:<id>:<season>:<episode>");
+    throw new Error("TV IDs must include TMDB ID, season and episode");
   }
   return { tmdbId: id, season, episode };
 }
@@ -109,8 +123,9 @@ function createServer(options = {}) {
     const [, type, encodedId] = match;
     let parsed;
     try {
-      parsed = parseContentId(type, decodeURIComponent(encodedId));
+      parsed = parseContentId(type, encodedId);
     } catch (error) {
+      console.warn("[NetMirror addon] unsupported content ID:", error.message);
       return sendJson(res, 200, { streams: [] });
     }
 
