@@ -5,7 +5,7 @@ const netmirrorProvider = require("./providers/netmirror.js");
 
 const manifest = {
   id: "community.netmirror.nuvio",
-  version: "0.1.0",
+  version: "0.1.1",
   name: "NetMirror (Nuvio Addon)",
   description: "Community NetMirror stream addon for Nuvio",
   resources: [{ name: "stream", types: ["movie", "tv"] }],
@@ -19,6 +19,8 @@ const manifest = {
   }
 };
 
+const PROVIDER_TIMEOUT_MS = 18_000;
+
 function parseContentId(type, rawId) {
   const value = String(rawId || "").trim();
   if (!value) throw new Error("Missing content ID");
@@ -27,17 +29,21 @@ function parseContentId(type, rawId) {
   if (parts[0].toLowerCase() === "tmdb") parts.shift();
 
   const id = parts[0];
-  if (!/^\d+$/.test(id || "")) {
-    throw new Error("Expected a numeric TMDB ID (optionally prefixed with tmdb:)");
+  if (!/^\\d+$/.test(id || "")) {
+    throw new Error("NetMirror adapter currently requires a numeric TMDB ID");
   }
 
-  if (type === "movie") return { tmdbId: id, season: undefined, episode: undefined };
+  if (type === "movie") {
+    if (parts.length !== 1) throw new Error("Movie IDs must contain only the TMDB ID");
+    return { tmdbId: id, season: undefined, episode: undefined };
+  }
   if (type !== "tv") throw new Error("Unsupported media type");
 
   const season = Number(parts[1]);
   const episode = Number(parts[2]);
-  if (!Number.isInteger(season) || season < 1 || !Number.isInteger(episode) || episode < 1) {
-    throw new Error("TV IDs must include TMDB ID, season and episode: tmdb:<id>:<season>:<episode>");
+  if (parts.length !== 3 || !Number.isInteger(season) || season < 1 ||
+      !Number.isInteger(episode) || episode < 1) {
+    throw new Error("TV IDs must be TMDB ID, season and episode: tmdb:<id>:<season>:<episode>");
   }
   return { tmdbId: id, season, episode };
 }
@@ -45,7 +51,7 @@ function parseContentId(type, rawId) {
 function toAddonResponse(results) {
   const streams = [];
   for (const item of Array.isArray(results) ? results : []) {
-    if (!item || typeof item.url !== "string" || !/^https?:\/\//i.test(item.url)) continue;
+    if (!item || typeof item.url !== "string" || !/^https?:\\/\\//i.test(item.url)) continue;
     const stream = {
       name: item.name || "NetMirror",
       title: item.title || item.quality || "NetMirror",
@@ -56,7 +62,7 @@ function toAddonResponse(results) {
     }
     if (Array.isArray(item.subtitles)) {
       stream.subtitles = item.subtitles
-        .filter(sub => sub && typeof sub.url === "string" && /^https?:\/\//i.test(sub.url))
+        .filter(sub => sub && typeof sub.url === "string" && /^https?:\\/\\//i.test(sub.url))
         .map(sub => ({ url: sub.url, lang: sub.language || sub.lang || "Unknown" }));
     }
     streams.push(stream);
@@ -68,6 +74,8 @@ function sendJson(res, status, payload) {
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
     "Cache-Control": "no-store"
   });
   res.end(JSON.stringify(payload));
@@ -75,19 +83,27 @@ function sendJson(res, status, payload) {
 
 function createServer(options = {}) {
   const getStreams = options.getStreams || netmirrorProvider.getStreams;
+  const providerTimeoutMs = options.providerTimeoutMs || PROVIDER_TIMEOUT_MS;
 
   return http.createServer(async (req, res) => {
     const pathname = new URL(req.url, "http://localhost").pathname;
 
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type"
+      });
+      return res.end();
+    }
     if (req.method !== "GET") {
-      res.setHeader("Allow", "GET");
+      res.setHeader("Allow", "GET, OPTIONS");
       return sendJson(res, 405, { error: "Method not allowed" });
     }
-
     if (pathname === "/health") return sendJson(res, 200, { status: "ok" });
     if (pathname === "/manifest.json") return sendJson(res, 200, manifest);
 
-    const match = pathname.match(/^\/stream\/(movie|tv)\/(.+)\.json$/);
+    const match = pathname.match(/^\\/stream\\/(movie|tv)\\/(.+)\\.json$/);
     if (!match) return sendJson(res, 404, { error: "Not found" });
 
     const [, type, encodedId] = match;
@@ -95,11 +111,17 @@ function createServer(options = {}) {
     try {
       parsed = parseContentId(type, decodeURIComponent(encodedId));
     } catch (error) {
-      return sendJson(res, 400, { streams: [], error: error.message });
+      return sendJson(res, 200, { streams: [] });
     }
 
     try {
-      const result = await getStreams(parsed.tmdbId, type, parsed.season, parsed.episode);
+      const result = await Promise.race([
+        getStreams(parsed.tmdbId, type, parsed.season, parsed.episode),
+        new Promise((_, reject) => setTimeout(
+          () => reject(new Error("NetMirror provider timed out")),
+          providerTimeoutMs
+        ))
+      ]);
       return sendJson(res, 200, toAddonResponse(result));
     } catch (error) {
       console.error("[NetMirror addon] stream request failed:", error && error.message ? error.message : error);
@@ -115,4 +137,10 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer, manifest, parseContentId, toAddonResponse };
+module.exports = {
+  createServer,
+  manifest,
+  parseContentId,
+  toAddonResponse,
+  PROVIDER_TIMEOUT_MS
+};
