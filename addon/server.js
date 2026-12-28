@@ -29,7 +29,7 @@ function parseContentId(type, rawId) {
   if (parts[0].toLowerCase() === "tmdb") parts.shift();
 
   const id = parts[0];
-  if (!/^\\d+$/.test(id || "")) {
+  if (!/^\d+$/.test(id || "")) {
     throw new Error("NetMirror adapter currently requires a numeric TMDB ID");
   }
 
@@ -51,7 +51,7 @@ function parseContentId(type, rawId) {
 function toAddonResponse(results) {
   const streams = [];
   for (const item of Array.isArray(results) ? results : []) {
-    if (!item || typeof item.url !== "string" || !/^https?:\\/\\//i.test(item.url)) continue;
+    if (!item || typeof item.url !== "string" || !/^https?:\/\//i.test(item.url)) continue;
     const stream = {
       name: item.name || "NetMirror",
       title: item.title || item.quality || "NetMirror",
@@ -62,7 +62,7 @@ function toAddonResponse(results) {
     }
     if (Array.isArray(item.subtitles)) {
       stream.subtitles = item.subtitles
-        .filter(sub => sub && typeof sub.url === "string" && /^https?:\\/\\//i.test(sub.url))
+        .filter(sub => sub && typeof sub.url === "string" && /^https?:\/\//i.test(sub.url))
         .map(sub => ({ url: sub.url, lang: sub.language || sub.lang || "Unknown" }));
     }
     streams.push(stream);
@@ -103,7 +103,7 @@ function createServer(options = {}) {
     if (pathname === "/health") return sendJson(res, 200, { status: "ok" });
     if (pathname === "/manifest.json") return sendJson(res, 200, manifest);
 
-    const match = pathname.match(/^\\/stream\\/(movie|tv)\\/(.+)\\.json$/);
+    const match = pathname.match(/^\/stream\/(movie|tv)\/(.+)\.json$/);
     if (!match) return sendJson(res, 404, { error: "Not found" });
 
     const [, type, encodedId] = match;
