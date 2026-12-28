@@ -1,0 +1,24 @@
+name: Native addon tests
+
+on:
+  push:
+    branches: [native-addon-conversion]
+    paths:
+      - "addon/**"
+      - ".github/workflows/addon-tests.yml"
+  pull_request:
+    paths:
+      - "addon/**"
+      - ".github/workflows/addon-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run addon tests
+        working-directory: addon
+        run: npm test
