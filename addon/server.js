@@ -10,7 +10,6 @@ const manifest = {
   description: "Community NetMirror stream addon for Nuvio",
   resources: [{ name: "stream", types: ["movie", "tv"] }],
   types: ["movie", "tv"],
-  idPrefixes: ["tmdb:", "tt"],
   catalogs: [],
   behaviorHints: {
     configurable: false,
