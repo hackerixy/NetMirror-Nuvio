@@ -1,7 +1,7 @@
 "use strict";
 
 const http = require("node:http");
-const netmirrorProvider = require("../providers/netmirror.js");
+const netmirrorProvider = require("./providers/netmirror.js");
 
 const manifest = {
   id: "community.netmirror.nuvio",
