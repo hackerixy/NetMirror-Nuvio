@@ -12,9 +12,10 @@ Nuvio's native addon manifest and stream routes:
 - `GET /stream/movie/{tmdbId}.json`
 - `GET /stream/tv/{tmdbId}:{season}:{episode}.json`
 
-To install it, deploy the `addon/` Node.js service to a public HTTPS host, then add
-that deployed service's `/manifest.json` URL in **Nuvio → Settings → Addons**.
-The raw GitHub repository URL is not itself a running addon server.
+Deploy using the included `render.yaml` Blueprint (Render → New → Blueprint), select
+branch `native-addon-conversion`, then add the deployed service's `/manifest.json`
+URL in **Nuvio → Settings → Addons**. The raw GitHub repository URL is not itself
+a running addon server. See [`addon/README.md`](addon/README.md) for steps.
 
 ## Legacy scraper plugin
 
