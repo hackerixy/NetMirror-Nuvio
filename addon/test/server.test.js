@@ -43,3 +43,25 @@ test("normalizes provider streams to native addon response format", () => {
     url: "https://media.example/en.vtt", lang: "English"
   }]);
 });
+
+test("HTTP route calls provider and returns Nuvio addon streams", async () => {
+  const { createServer } = require("../server.js");
+  let received;
+  const server = createServer({
+    getStreams: async (...args) => {
+      received = args;
+      return [{ name: "NetMirror", title: "720p", url: "https://media.example/movie.mp4" }];
+    }
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const address = server.address();
+    const response = await fetch(`http://127.0.0.1:${address.port}/stream/tv/tmdb%3A1399%3A2%3A3.json`);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual(received, ["1399", "tv", 2, 3]);
+    assert.equal(body.streams[0].url, "https://media.example/movie.mp4");
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
