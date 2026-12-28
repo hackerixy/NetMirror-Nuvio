@@ -4,17 +4,13 @@ A standalone Nuvio provider repository adapting the public NetMirror project to 
 
 ## Install
 
-In Nuvio, open **Settings → Plugins**, add this repository URL, then refresh and enable **NetMirror**:
+In Nuvio, open **Settings → Plugins → Add Repository** and paste this repository base URL:
 
 ```
 https://raw.githubusercontent.com/hackerixy/NetMirror-Nuvio/refs/heads/main
 ```
 
-If your Nuvio version asks for a manifest URL specifically, use:
-
-```
-https://raw.githubusercontent.com/hackerixy/NetMirror-Nuvio/main/manifest.json
-```
+Nuvio should retrieve `manifest.json` from that repository. After adding it, refresh and enable **NetMirror**.
 
 ## Scope
 
