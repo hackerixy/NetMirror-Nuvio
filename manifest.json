@@ -1,0 +1,33 @@
+{
+  "name": "NetMirror Nuvio",
+  "version": "1.0.0",
+  "scrapers": [
+    {
+      "id": "netmirror",
+      "name": "NetMirror",
+      "description": "NetMirror streams for movies and TV episodes",
+      "version": "1.0.0",
+      "author": "hackerixy (adaptation; original NetMirror project credited)",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/netmirror.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "logo": "https://www.google.com/s2/favicons?domain=netmirror.com&sz=128",
+      "contentLanguage": [
+        "en",
+        "hin",
+        "tam",
+        "tel"
+      ],
+      "supportsExternalPlayer": false
+    }
+  ]
+}
