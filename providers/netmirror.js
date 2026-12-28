@@ -12,7 +12,7 @@ const PLATFORM_MAP = {
   hotstar: { ott: "hs" }
 };
 const NEW_TV_DOMAINS = [
-  "https://mobile detects.com",
+  "https://mobiledetects.com",
   "https://mobiledetect.app",
   "https://mobidetect.art",
   "https://mobidetect.cc",
@@ -35,6 +35,19 @@ const BASE_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/121.0 Safari/537.36"
 };
 let cachedApiBase = null;
+function decodeBase64(value) {
+  if (typeof atob === "function") return atob(value);
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let output = "", buffer = 0, bits = 0;
+  for (const char of String(value).replace(/=+$/, "")) {
+    const index = alphabet.indexOf(char);
+    if (index < 0) continue;
+    buffer = (buffer << 6) | index;
+    bits += 6;
+    if (bits >= 8) { bits -= 8; output += String.fromCharCode((buffer >> bits) & 255); }
+  }
+  return output;
+}
 
 async function resolveApiBase() {
   if (cachedApiBase) return cachedApiBase;
@@ -44,9 +57,7 @@ async function resolveApiBase() {
       if (!response.ok) continue;
       const data = await response.json();
       if (data && data.token_hash) {
-        const decoded = typeof atob === "function"
-          ? atob(data.token_hash)
-          : data.token_hash;
+        const decoded = decodeBase64(data.token_hash);
         if (/^https?:\/\//i.test(decoded)) {
           cachedApiBase = decoded.replace(/\/$/, "");
           return cachedApiBase;
