@@ -1,0 +1,119 @@
+"use strict";
+
+const http = require("node:http");
+const netmirrorProvider = require("../providers/netmirror.js");
+
+const manifest = {
+  id: "community.netmirror.nuvio",
+  version: "0.1.0",
+  name: "NetMirror (Nuvio Addon)",
+  description: "Community NetMirror stream addon for Nuvio",
+  resources: [{ name: "stream", types: ["movie", "tv"] }],
+  types: ["movie", "tv"],
+  idPrefixes: ["tmdb:", "tt"],
+  catalogs: [],
+  behaviorHints: {
+    configurable: false,
+    configurationRequired: false,
+    adult: false,
+    p2p: false
+  }
+};
+
+function parseContentId(type, rawId) {
+  const value = String(rawId || "").trim();
+  if (!value) throw new Error("Missing content ID");
+
+  const parts = value.split(":");
+  if (parts[0].toLowerCase() === "tmdb") parts.shift();
+
+  const id = parts[0];
+  if (!/^\d+$/.test(id || "")) {
+    throw new Error("Expected a numeric TMDB ID (optionally prefixed with tmdb:)");
+  }
+
+  if (type === "movie") return { tmdbId: id, season: undefined, episode: undefined };
+  if (type !== "tv") throw new Error("Unsupported media type");
+
+  const season = Number(parts[1]);
+  const episode = Number(parts[2]);
+  if (!Number.isInteger(season) || season < 1 || !Number.isInteger(episode) || episode < 1) {
+    throw new Error("TV IDs must include TMDB ID, season and episode: tmdb:<id>:<season>:<episode>");
+  }
+  return { tmdbId: id, season, episode };
+}
+
+function toAddonResponse(results) {
+  const streams = [];
+  for (const item of Array.isArray(results) ? results : []) {
+    if (!item || typeof item.url !== "string" || !/^https?:\/\//i.test(item.url)) continue;
+    const stream = {
+      name: item.name || "NetMirror",
+      title: item.title || item.quality || "NetMirror",
+      url: item.url
+    };
+    if (item.headers && typeof item.headers === "object" && Object.keys(item.headers).length) {
+      stream.behaviorHints = { proxyHeaders: { request: item.headers } };
+    }
+    if (Array.isArray(item.subtitles)) {
+      stream.subtitles = item.subtitles
+        .filter(sub => sub && typeof sub.url === "string" && /^https?:\/\//i.test(sub.url))
+        .map(sub => ({ url: sub.url, lang: sub.language || sub.lang || "Unknown" }));
+    }
+    streams.push(stream);
+  }
+  return { streams };
+}
+
+function sendJson(res, status, payload) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "no-store"
+  });
+  res.end(JSON.stringify(payload));
+}
+
+function createServer(options = {}) {
+  const getStreams = options.getStreams || netmirrorProvider.getStreams;
+
+  return http.createServer(async (req, res) => {
+    const pathname = new URL(req.url, "http://localhost").pathname;
+
+    if (req.method !== "GET") {
+      res.setHeader("Allow", "GET");
+      return sendJson(res, 405, { error: "Method not allowed" });
+    }
+
+    if (pathname === "/health") return sendJson(res, 200, { status: "ok" });
+    if (pathname === "/manifest.json") return sendJson(res, 200, manifest);
+
+    const match = pathname.match(/^\/stream\/(movie|tv)\/(.+)\.json$/);
+    if (!match) return sendJson(res, 404, { error: "Not found" });
+
+    const [, type, encodedId] = match;
+    let parsed;
+    try {
+      parsed = parseContentId(type, decodeURIComponent(encodedId));
+    } catch (error) {
+      return sendJson(res, 400, { streams: [], error: error.message });
+    }
+
+    try {
+      const result = await getStreams(parsed.tmdbId, type, parsed.season, parsed.episode);
+      return sendJson(res, 200, toAddonResponse(result));
+    } catch (error) {
+      console.error("[NetMirror addon] stream request failed:", error && error.message ? error.message : error);
+      return sendJson(res, 200, { streams: [] });
+    }
+  });
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT || 7000);
+  createServer().listen(port, "0.0.0.0", () => {
+    console.log(`NetMirror Nuvio addon listening on port ${port}`);
+  });
+}
+
+module.exports = { createServer, manifest, parseContentId, toAddonResponse };
