@@ -15,14 +15,19 @@ test("parses movie TMDB IDs with and without prefix", () => {
   assert.equal(parseContentId("movie", "550").tmdbId, "550");
 });
 
-test("parses TV IDs containing season and episode", () => {
-  assert.deepEqual(parseContentId("tv", "tmdb:1399:2:3"), {
-    tmdbId: "1399", season: 2, episode: 3
-  });
+test("parses Nuvio TV episode IDs in colon and slash forms", () => {
+  const expected = { tmdbId: "1399", season: 2, episode: 3 };
+  assert.deepEqual(parseContentId("tv", "tmdb:1399:2:3"), expected);
+  assert.deepEqual(parseContentId("tv", "1399:2:3"), expected);
+  assert.deepEqual(parseContentId("tv", "tmdb/1399/2/3"), expected);
+  assert.deepEqual(parseContentId("tv", "1399/2/3"), expected);
+  assert.deepEqual(parseContentId("tv", "tmdb%3A1399%3A2%3A3"), expected);
 });
 
 test("rejects TV IDs without season and episode", () => {
   assert.throws(() => parseContentId("tv", "1399"), /season and episode/);
+  assert.throws(() => parseContentId("tv", "tmdb:1399:0:3"), /season and episode/);
+  assert.throws(() => parseContentId("tv", "tmdb:1399:2:3:extra"), /season and episode/);
 });
 
 test("normalizes provider streams to native addon response format", () => {
@@ -56,7 +61,7 @@ test("HTTP route calls provider and returns Nuvio addon streams", async () => {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   try {
     const address = server.address();
-    const response = await fetch(`http://127.0.0.1:${address.port}/stream/tv/tmdb%3A1399%3A2%3A3.json`);
+    const response = await fetch(`http://127.0.0.1:${address.port}/stream/tv/tmdb%2F1399%2F2%2F3.json`);
     const body = await response.json();
     assert.equal(response.status, 200);
     assert.deepEqual(received, ["1399", "tv", 2, 3]);
