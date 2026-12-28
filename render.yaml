@@ -1,8 +1,10 @@
 services:
   - type: web
     name: netmirror-nuvio-addon
-    runtime: docker
+    runtime: node
     rootDir: addon
     plan: free
+    buildCommand: npm install
+    startCommand: npm start
     healthCheckPath: /health
     autoDeploy: true
